@@ -46,4 +46,16 @@ spark = layer(1, flare)
 atlas = Image.new("RGBA", (512, 512))
 for i, column in enumerate((track, body, highlight, spark)):
     atlas.paste(column.resize((128, 512), Image.Resampling.LANCZOS), (128 * i, 0))
+
+# Two white masks below the spark let WoW tint the halo and bright rim
+# independently. Keep the timer center transparent on both layers.
+distance = edge - 1.65
+core = np.exp(-(distance / 1.15) ** 2)
+halo = np.exp(-(np.maximum(distance, 0) / 5.6) ** 2)
+inner_fade = np.clip((edge + 0.2) / 1.2, 0, 1)
+tip_fade = np.exp(-(np.maximum(np.abs(y) - 92, 0) / 2.65) ** 2)
+fade = inner_fade * tip_fade
+for top, opacity in ((132, 0.82 * halo + 0.3 * core), (320, 1.4 * core)):
+    mask = layer(1, fade * opacity)
+    atlas.paste(mask.resize((128, 184), Image.Resampling.LANCZOS), (384, top))
 atlas.save(Path(__file__).resolve().parents[1] / "Crescent.tga")

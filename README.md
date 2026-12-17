@@ -2,6 +2,8 @@
 
 WoW Forever addon. The active seal is a colored crescent that drains over its duration. The number above it is your Unsealed Wrath charges (0–3). With no seal active, the entire display disappears, even when unlocked.
 
+When Judgement is off cooldown, both edges glow in the active seal's colours. The halo matches the seal and the bright rim uses its highlight colour. The glow ignores the global cooldown, target, range, and mana.
+
 ## Download
 
 [Download the latest UnsealedPaladin.zip](https://github.com/gerhardOpperman/UnsealedPaladin/releases/latest/download/UnsealedPaladin.zip)
@@ -20,8 +22,8 @@ This is the game copy: crescent, seal tracker, and texture. It does not include 
 - `/up` locks or unlocks dragging
 - `/up scale 1.2` resizes the crescent (0.5 to 3)
 - `/up reset` centers it
-- `/up test` toggles a preview with 3 charges so you can position the crescent without casting a seal
-- `/up status` prints the report and opens it with all text selected. Press **Ctrl+C** to copy, then **Esc** to close. WoW does not allow addons to copy automatically.
+- `/up test` previews your active seal (or Command if none is active) with 3 charges. The Judgement outline alternates on and off every 2 seconds. Run it again to exit.
+- `/up status` shows the seal, Echo and Judgement report with all text selected. Press **Ctrl+C** to copy, then **Esc** to close. WoW does not allow addons to copy automatically.
 
 `/unsealed` and `/unsealedpaladin` run the same commands.
 

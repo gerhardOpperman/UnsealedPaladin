@@ -1,6 +1,6 @@
 -- Run with Lua 5.1. Exercise the widget bindings, not Blizzard's secure renderer.
 local combat, now = true, 10
-local events, container, anyEcho
+local events, container, anyEcho, halo, rim, glowFrame
 local slots = {}
 local function noop() end
 local widget = {}
@@ -12,13 +12,25 @@ function widget:Show() self.shown = true end
 function widget:SetUnit(unit) self.unit = unit end
 function widget:SetEnabled(enabled) self.enabled = enabled end
 function widget:SetPoint(...) self.anchor = { ... } end
+function widget:SetTexCoord(left, right, top, bottom)
+	if left ~= 0.75 or right ~= 1 then return end
+	if top == 132 / 512 and bottom == 316 / 512 then
+		halo = self
+	elseif top == 320 / 512 and bottom == 504 / 512 then
+		rim, glowFrame = self, self.parent
+	end
+end
+function widget:SetVertexColor(r, g, b) self.tint = { r, g, b } end
 function widget:SetText(text)
 	self.text = text
 	self.writes = (rawget(self, "writes") or 0) + 1
 end
 function widget:SetTextColor(r, g, b) self.ink = { r, g, b } end
 function widget:SetAlpha(value) self.alpha = value end
-function widget:SetAlphaFromBoolean(value, yes, no) self.alpha = value and yes or no end
+function widget:SetAlphaFromBoolean(value, yes, no)
+	self.lastFlag = value
+	self.alpha = value and (yes or 1) or (no or 0)
+end
 function widget:SetColorTexture() error("Echo count must have a transparent background") end
 function widget:SetApplicationCount(font, options)
 	assert(options.formatter == "integer")
@@ -54,7 +66,11 @@ function CreateFrame(kind)
 	return w
 end
 widget.CreateFontString = CreateFrame
-widget.CreateTexture = CreateFrame
+function widget:CreateTexture()
+	local texture = CreateFrame("Texture")
+	texture.parent = self
+	return texture
+end
 widget.CreateAnimationGroup = CreateFrame
 widget.CreateAnimation = CreateFrame
 function InCombatLockdown() return combat end
@@ -71,8 +87,20 @@ for _, file in ipairs({ "Seals.lua", "Crescent.lua", "Tracker.lua" }) do
 end
 events:OnEvent("PLAYER_LOGIN")
 assert(not container, "login in combat must defer setup")
+local function expectGlowColor(seal)
+	assert(halo.parent == glowFrame)
+	for i = 1, 3 do
+		assert(halo.tint[i] == seal.color[i], "wrong halo: " .. seal.key)
+		assert(rim.tint[i] == seal.color.accent[i], "wrong rim: " .. seal.key)
+	end
+end
+for _, seal in ipairs(up.SEALS) do
+	up.SetSealAppearance(seal.color, 0.5)
+	expectGlowColor(seal)
+end
 events:OnEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 20375)
 up.VisualTick()
+expectGlowColor(up.SealByKey("command"))
 assert(up.chargeFont.text == "?", "unreadable stacks should not be presented as zero")
 
 combat = false
@@ -103,7 +131,17 @@ end
 assert(n == 6)
 
 combat, auras = true, {}
+local restricted = {}
+function issecretvalue(value) return value == restricted end
+C_Spell = {
+	GetSpellCooldownDuration = function()
+		return { IsZero = function() return restricted end }
+	end,
+}
+events:OnEvent("SPELL_UPDATE_COOLDOWN")
 events:OnEvent("PLAYER_REGEN_DISABLED")
+assert(glowFrame.lastFlag == restricted, "cooldown flag changed")
+assert(rim.alpha >= 0.75 and rim.alpha <= 1, "pulse should keep the outline visible")
 assert(up.echoDisplay.alpha == 1 and up.state.charges.mode == "native")
 assert(up.chargeFont.text == "0" and up.chargeFont.alpha == 1, "missing neutral zero")
 local command = slots[1311703].countFont
@@ -122,13 +160,23 @@ for count = 1, 3 do
 end
 events:OnEvent("UNIT_SPELLCAST_SUCCEEDED", "player", "cast", 20154)
 assert(up.echoDisplay.alpha == 1 and command.text == "3", "swap prematurely cleared Echo")
+expectGlowColor(up.SealByKey("righteousness"))
 command:SetText("")
 slots[1311704].countFont:SetText("1")
 up.VisualTick()
 assert(command.text == "" and slots[1311704].countFont.text == "1")
 up.ToggleTest()
+assert(glowFrame.alpha == 1, "preview should start with Judgement ready")
+expectGlowColor(up.SealByKey("righteousness"))
+now = now + 2
+up.VisualTick()
+assert(glowFrame.alpha == 0 and rim.alpha > 0, "pulse must not override the cooldown")
+now = now + 2
+up.VisualTick()
+assert(glowFrame.alpha == 1, "preview should restore the glow")
 assert(up.echoDisplay.alpha == 0 and up.chargeFont.text == "3" and up.chargeFont.alpha > 0)
 up.ToggleTest()
+assert(glowFrame.lastFlag == restricted, "preview glow persisted after leaving test mode")
 assert(up.echoDisplay.alpha == 1)
 anyEcho:Hide()
 events:OnEvent("UNIT_AURA", "player")

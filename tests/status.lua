@@ -28,12 +28,13 @@ local log = print
 function print(text) chat[#chat + 1] = text:match("|r: (.*)") end
 
 local up = { db = {}, frame = {} }
+assert(loadfile("Seals.lua"))("UnsealedPaladin", up)
 assert(loadfile("Tracker.lua"))("UnsealedPaladin", up)
 up.state.seal = { name = "Seal of Command", expires = 32, source = "cast" }
 up.state.access = "combat-timer"
 up.state.charges = { mode = "native" }
 SlashCmdList.UNSEALEDPALADIN("status")
-assert(dialog:IsShown() and #chat == 4)
+assert(dialog:IsShown() and #chat == 5 and chat[3] == "Judgement: cooldown API unavailable.")
 nextFrame()
 assert(box.selection == table.concat(chat, "\n") and box.selection:find("22.0s", 1, true))
 box:OnEscapePressed()
@@ -43,10 +44,17 @@ local firstBox = box
 up.test = { seal = up.state.seal, expires = 15, charges = 3 }
 up.Status()
 nextFrame()
-assert(box == firstBox and box.selection == chat[5] and box.selection:match("Test preview"))
+assert(box == firstBox and box.selection == chat[6] and box.selection:match("Test preview"))
 box:OnEnterPressed()
 up.Status()
 dialog:Hide()
 nextFrame()
 assert(not box.focused, "closed dialog should not reclaim focus")
+up.test = nil
+C_Spell = { GetSpellCooldown = function() return { duration = 0 } end }
+up.Status()
+assert(box.text:match("Judgement: ready%."))
+C_Spell.GetSpellCooldown = function() return { duration = 10 } end
+up.Status()
+assert(box.text:match("Judgement: on cooldown%."))
 log("Status selection and focus passed")

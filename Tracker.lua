@@ -4,6 +4,9 @@ local UP = ns or _G.UnsealedPaladin or {}
 _G.UnsealedPaladin = UP
 UP.addonName = addonName or UP.addonName or "UnsealedPaladin"
 
+local JUDGEMENT = 20271
+local nextJudgementCheck = 0
+
 UP.state = {
 	seal = nil,
 	charges = { count = 0, mode = "read" },
@@ -296,13 +299,63 @@ local function SealFraction()
 	return seal, fraction
 end
 
+local function JudgementDurationReady()
+	-- Ignore the global cooldown. Only WoW needs to evaluate the result.
+	local cooldown = C_Spell.GetSpellCooldownDuration(JUDGEMENT, true)
+	if cooldown then
+		return cooldown:IsZero()
+	end
+end
+
+local function JudgementReady()
+	if not C_Spell then
+		return false, "cooldown API unavailable"
+	end
+	if C_SpellBook and C_SpellBook.IsSpellKnown and not C_SpellBook.IsSpellKnown(JUDGEMENT) then
+		return false, "not learned"
+	end
+	if C_Spell.GetSpellCooldownDuration then
+		local ok, ready = pcall(JudgementDurationReady)
+		if ok and (UP.ValueIsSecret(ready) or type(ready) == "boolean") then
+			return ready
+		end
+	end
+	local info = C_Spell.GetSpellCooldown and C_Spell.GetSpellCooldown(JUDGEMENT)
+	if UP.TableIsSecret(info) or not info then
+		return false, "cooldown unavailable"
+	end
+	if not UP.ValueIsSecret(info.isOnGCD) and info.isOnGCD then
+		return true
+	end
+	if UP.ValueIsSecret(info.duration) or type(info.duration) ~= "number" then
+		return false, "cooldown unavailable"
+	end
+	return info.duration == 0
+end
+
 local function RenderDisplay()
 	local seal, fraction = SealFraction()
 	if not seal or not UP.IsPaladin() then
+		nextJudgementCheck = 0
 		UP.ShowDisplay(false)
 		return
 	end
 
+	local now = GetTime()
+	if UP.test then
+		local preview = (now - UP.test.started) % 4 < 2
+		if UP.test.glow ~= preview then
+			UP.test.glow = preview
+			UP.SetJudgementGlow(preview)
+		end
+	elseif now >= nextJudgementCheck then
+		nextJudgementCheck = now + 0.25
+		local ok, ready = pcall(JudgementReady)
+		if not ok then
+			ready = false
+		end
+		UP.SetJudgementGlow(ready)
+	end
 	UP.SetSealAppearance(seal.color, fraction)
 	if not UP.frame:IsShown() then
 		UP.ShowDisplay(true)
@@ -341,6 +394,7 @@ function UP.VisualTick()
 end
 
 function UP.ToggleTest()
+	nextJudgementCheck = 0
 	if not UP.IsPaladin() then
 		Say("This only runs on a paladin.")
 		return
@@ -352,15 +406,16 @@ function UP.ToggleTest()
 		Say("Test off.")
 		return
 	end
-	local seal = UP.SealByKey("command")
+	local seal = UP.state.seal or UP.SealByKey("command")
 	UP.test = {
 		seal = seal,
+		started = GetTime(),
 		duration = UP.SEAL_DURATION,
 		expires = GetTime() + UP.SEAL_DURATION,
 		charges = UP.MAX_CHARGES,
 	}
 	RenderDisplay()
-	Say("Test on. The crescent drains and the charge count sits at 3. /up test to stop.")
+	Say("Test on. The Judgement glow switches on and off every 2 seconds. /up test to stop.")
 end
 
 local function StatusLines()
@@ -401,6 +456,17 @@ local function StatusLines()
 		Add(string.format("Charges: %d (%s).", charges.count or 0, charges.sealName or "none"))
 	end
 
+	local ok, ready, reason = pcall(JudgementReady)
+	if not ok then
+		Add("Judgement: cooldown check failed.")
+	elseif reason then
+		Add("Judgement: " .. reason .. ".")
+	elseif UP.ValueIsSecret(ready) then
+		Add("Judgement: WoW controls the glow in combat.")
+	else
+		Add(ready and "Judgement: ready." or "Judgement: on cooldown.")
+	end
+
 	if UP.state.access == "combat-timer" and seal then
 		Add("Combat: using the latest seal cast or pre-combat timer.")
 	elseif UP.state.access == "combat-timer" then
@@ -424,7 +490,7 @@ end
 local statusDialog
 local function CreateStatusDialog()
 	local dialog = CreateFrame("Frame", nil, UIParent, "BasicFrameTemplateWithInset")
-	dialog:SetSize(520, 166)
+	dialog:SetSize(520, 186)
 	dialog:SetPoint("CENTER")
 	dialog:SetFrameStrata("DIALOG")
 	dialog:EnableMouse(true)
@@ -571,6 +637,7 @@ events:RegisterEvent("PLAYER_ENTERING_WORLD")
 events:RegisterEvent("PLAYER_REGEN_DISABLED")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("PLAYER_DEAD")
+events:RegisterEvent("SPELL_UPDATE_COOLDOWN")
 if events.RegisterUnitEvent then
 	events:RegisterUnitEvent("UNIT_AURA", "player")
 	events:RegisterUnitEvent("UNIT_SPELLCAST_SUCCEEDED", "player")
@@ -584,6 +651,8 @@ events:SetScript("OnEvent", function(_, event, ...)
 		OnLoaded(...)
 	elseif event == "PLAYER_LOGIN" then
 		OnLogin()
+	elseif event == "SPELL_UPDATE_COOLDOWN" then
+		nextJudgementCheck = 0
 	elseif event == "PLAYER_DEAD" then
 		UP.state.seal = nil
 		UP.state.charges = { count = 0, mode = "read" }
@@ -609,8 +678,13 @@ events:SetScript("OnEvent", function(_, event, ...)
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
 		local unit, _, spellID = ...
 		if unit == "player" and UP.frame and UP.IsPaladin() and not UP.ValueIsSecret(spellID) then
-			if UP.OnSealCast(spellID) then
+			if spellID == JUDGEMENT and not UP.test then
+				-- The spellcast can arrive one frame before cooldown data.
+				UP.SetJudgementGlow(false)
+				nextJudgementCheck = GetTime() + 0.25
+			elseif UP.OnSealCast(spellID) then
 				UP.state.nextPoll = 0
+				nextJudgementCheck = 0
 				RenderDisplay()
 			end
 		end

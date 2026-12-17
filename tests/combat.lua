@@ -26,6 +26,7 @@ local up = { db = { durations = {} }, frame = {} }
 function up.frame:IsShown() return self.shown end
 function up.ShowDisplay(visible) up.frame.shown = visible end
 function up.SetSealAppearance(_, fraction) up.fraction = fraction end
+function up.SetJudgementGlow(ready) up.glow = ready end
 function up.SetChargeAppearance() end
 function up.InitEchoDisplay() end
 for _, file in ipairs({ "Seals.lua", "Tracker.lua" }) do
@@ -91,7 +92,41 @@ mode = "readable" -- the old Command snapshot is still present
 tick(116)
 expectSeal("righteousness", 140)
 mode = "nil"
+-- No target, range or mana APIs: only Judgement's own cooldown matters.
+local onCooldown = false
+C_Spell.GetSpellCooldownDuration = function(id, ignoreGCD)
+	assert(id == 20271 and ignoreGCD == true)
+	return { IsZero = function() return not onCooldown end }
+end
+events:fire("SPELL_UPDATE_COOLDOWN")
+up.VisualTick()
+assert(up.glow, "Judgement should glow without a target")
 cast(20271) -- Judgement does not consume or refresh the seal.
+assert(not up.glow, "Judgement cast should dim the rim immediately")
+onCooldown = true
+tick(117)
+assert(not up.glow, "cooldown should keep the rim dark")
+onCooldown = false
+events:fire("SPELL_UPDATE_COOLDOWN")
+up.VisualTick()
+assert(up.glow, "cooldown completion should restore glow without waiting for a poll")
+expectSeal("righteousness", 140)
+C_Spell.GetSpellCooldownDuration = function() error("restricted cooldown") end
+tick(118)
+assert(not up.glow, "failed cooldown check left the rim lit")
+C_Spell.GetSpellCooldown = function() return { duration = 0 } end
+tick(118.5)
+assert(up.glow, "readable fallback should recover from a failed duration check")
+C_Spell.GetSpellCooldownDuration = nil
+C_Spell.GetSpellCooldown = function() return { duration = 1.5, isOnGCD = true } end
+tick(119)
+assert(up.glow, "global cooldown hid the ready glow")
+C_Spell.GetSpellCooldown = function() return { duration = 0, isOnGCD = false } end
+tick(119.5)
+assert(up.glow, "fallback missed the end of the cooldown")
+C_Spell.GetSpellCooldown = function() return { duration = 10, isOnGCD = false } end
+tick(120)
+assert(not up.glow, "fallback ignored Judgement cooldown")
 tick(139)
 expectSeal("righteousness", 140)
 tick(140)

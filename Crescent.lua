@@ -8,7 +8,7 @@ local ATLAS = "Interface\\AddOns\\" .. addonName .. "\\Crescent.tga"
 local WIDTH, HEIGHT, HALF_ARC = 50, 200, 92
 local BOTTOM_UV = 0.5 + HALF_ARC / HEIGHT
 local CHARGE_X, CHARGE_Y = 10, HALF_ARC + 17
-local track, fill, highlight, spark
+local track, fill, highlight, spark, glowFrame, halo, rim
 local lastColor, lastFraction
 local nativeActive = false
 
@@ -180,6 +180,17 @@ function UP.InitDisplay()
 	spark:SetBlendMode("ADD")
 	spark:Hide()
 
+	-- Both glow layers follow Judgement, independently of the draining fill.
+	glowFrame = CreateFrame("Frame", nil, frame)
+	glowFrame:SetAllPoints(frame)
+	glowFrame:SetAlpha(0)
+	halo = MakeTexture(glowFrame, "ARTWORK")
+	halo:SetPoint("CENTER")
+	halo:SetTexCoord(0.75, 1, 132 / 512, 316 / 512)
+	rim = MakeTexture(glowFrame, "OVERLAY")
+	rim:SetPoint("CENTER")
+	rim:SetTexCoord(0.75, 1, 320 / 512, 504 / 512)
+
 	local charge = ChargeFont(frame)
 	charge:SetPoint("CENTER", frame, "CENTER", CHARGE_X, CHARGE_Y)
 	charge:SetText("0")
@@ -247,6 +258,15 @@ function UP.SetLocked(locked)
 	frame:EnableMouse(not (UP.db and UP.db.locked))
 end
 
+function UP.SetJudgementGlow(ready)
+	-- Let WoW evaluate the cooldown flag even when it's restricted in combat.
+	if glowFrame.SetAlphaFromBoolean then
+		glowFrame:SetAlphaFromBoolean(ready)
+	else
+		glowFrame:SetAlpha(not UP.ValueIsSecret(ready) and ready and 1 or 0)
+	end
+end
+
 function UP.SetSealAppearance(color, fraction)
 	fraction = color and math.max(0, math.min(1, fraction or 0)) or 0
 	if color ~= lastColor or lastFraction == nil then
@@ -256,6 +276,8 @@ function UP.SetSealAppearance(color, fraction)
 		fill:SetVertexColor(base[1], base[2], base[3])
 		highlight:SetVertexColor(accent[1], accent[2], accent[3])
 		spark:SetVertexColor(accent[1], accent[2], accent[3])
+		halo:SetVertexColor(base[1], base[2], base[3])
+		rim:SetVertexColor(accent[1], accent[2], accent[3])
 		lastColor = color
 	end
 
@@ -283,6 +305,9 @@ function UP.SetSealAppearance(color, fraction)
 		local pulse = math.sin(GetTime() * 2.6)
 		highlight:SetAlpha(0.92 + 0.08 * pulse)
 		spark:SetAlpha(0.80 + 0.16 * pulse)
+		local glowPulse = math.sin(GetTime() * 4.5)
+		halo:SetAlpha(0.85 + 0.15 * glowPulse)
+		rim:SetAlpha(0.92 + 0.08 * glowPulse)
 	end
 end
 
