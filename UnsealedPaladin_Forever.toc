@@ -1,0 +1,12 @@
+## Interface: 16001
+## Interface-Camelot: 16001
+## Interface-Forever: 16001
+## Title: Unsealed Paladin
+## Notes: Colored crescent for your active seal and your Unsealed Wrath charges.
+## Version: 1.0.0
+## SavedVariables: UnsealedPaladinDB
+## IconTexture: Interface\Icons\Spell_Holy_SealOfWrath
+
+Seals.lua
+Crescent.lua
+Tracker.lua

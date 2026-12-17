@@ -1,0 +1,25 @@
+# Unsealed Paladin
+
+WoW Forever addon. The active seal is a colored crescent that drains over its duration. The number above it is your Unsealed Wrath charges (0–3). With no seal active, the entire display disappears, even when unlocked.
+
+## Install
+
+1. Copy the `UnsealedPaladin` folder into `World of Warcraft\_forever_\Interface\AddOns\`.
+2. Restart the game.
+3. On the character screen, enable Unsealed Paladin. If it is marked out of date, also enable Load out of date AddOns.
+
+## Commands
+
+- `/up` locks or unlocks dragging
+- `/up scale 1.2` resizes the crescent (0.5 to 3)
+- `/up reset` centers it
+- `/up test` toggles a preview with 3 charges so you can position the crescent without casting a seal
+- `/up status` prints the report and opens it with all text selected. Press **Ctrl+C** to copy, then **Esc** to close. WoW does not allow addons to copy automatically.
+
+`/unsealed` and `/unsealedpaladin` run the same commands.
+
+Paladin only. The crescent color follows the seal you have active. The number uses the color of the seal stored by Unsealed Wrath, and it pulses at 3.
+
+In combat the crescent keeps the last known seal deadline. Only a successful player seal cast restarts it. The addon checks the actual buff again when combat ends. A dispel may not be visible to the timer until then.
+
+WoW draws the player's Echo count in combat. Changing targets or swapping seals alone does not spend the stored Echo. If the client cannot display stacks, `?` means unavailable, not zero. After a mid-fight reload, leave combat once to initialize the Echo display and recast if the seal timer is missing.
