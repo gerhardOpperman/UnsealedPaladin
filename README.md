@@ -2,11 +2,18 @@
 
 WoW Forever addon. The active seal is a colored crescent that drains over its duration. The number above it is your Unsealed Wrath charges (0–3). With no seal active, the entire display disappears, even when unlocked.
 
+## Download
+
+[Download the latest UnsealedPaladin.zip](https://github.com/gerhardOpperman/UnsealedPaladin/releases/latest/download/UnsealedPaladin.zip)
+
+This is the game copy: crescent, seal tracker, and texture. It does not include the test or art tools.
+
 ## Install
 
-1. Copy the `UnsealedPaladin` folder into `World of Warcraft\_forever_\Interface\AddOns\`.
-2. Restart the game.
-3. On the character screen, enable Unsealed Paladin. If it is marked out of date, also enable Load out of date AddOns.
+1. Unzip the download. You should get one `UnsealedPaladin` folder.
+2. Copy that folder into `World of Warcraft\_forever_\Interface\AddOns\`.
+3. Restart the game.
+4. On the character screen, enable Unsealed Paladin. If it is marked out of date, also enable Load out of date AddOns.
 
 ## Commands
 
