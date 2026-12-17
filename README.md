@@ -4,6 +4,16 @@ WoW Forever addon. The active seal is a colored crescent that drains over its du
 
 When Judgement is off cooldown, both edges glow in the active seal's colours. The halo matches the seal and the bright rim uses its highlight colour. The glow ignores the global cooldown, target, range, and mana.
 
+## Preview
+
+Judgement ready. The numbers above the crescents are example Echo counts. Crusader and Martyrdom have no Echo, so they stay at 0.
+
+![Eight seals glowing in their own colours, with example Echo counts](docs/judgement-ready.png)
+
+Judgement on cooldown. The border glow is off, while the seal timer and Echo count remain.
+
+![The same eight seals with the Judgement border glow off](docs/judgement-cooldown.png)
+
 ## Download
 
 [Download the latest UnsealedPaladin.zip](https://github.com/gerhardOpperman/UnsealedPaladin/releases/latest/download/UnsealedPaladin.zip)
